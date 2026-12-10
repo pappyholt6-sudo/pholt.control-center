@@ -47,7 +47,7 @@ These are the same controls as the settings page. `omarchy bar set` can change t
 | `layout` | `grid`, `stack` | `grid` | Grid uses two columns. Stack uses one. |
 | `textSize` | `small`, `medium`, `large` | `medium` | Label size inside the panel. |
 | `boxSize` | `small`, `medium`, `large` | `medium` | Control size inside the panel. |
-| `transparency` | `0`–`100` | `100` | How much of the desktop shows through. 100 is clear and 0 is solid. |
+| `transparency` | `0`–`100` | `0` | How much of the desktop shows through. 100 is clear and 0 is solid. |
 
 ```bash
 omarchy bar set pholt.control-center presentation island
@@ -60,7 +60,7 @@ Switching to the island parks the clock in the tray. Switching back puts the clo
 
 Omarchy, with the shell running. The helpers use Python 3 from the standard library. Nothing is installed with pip, and the plugin does not download anything.
 
-It calls the Omarchy commands for Wi-Fi, Bluetooth, brightness, power profiles, theme, wallpaper, idle, night light, notification silencing, audio output, screen capture, and moving the bar widget. Night light status comes from `omarchy-toggle-nightlight --status`. Do Not Disturb is read from Omarchy's notification quiet file and changed with `omarchy-shell notifications setDnd`. Agent usage is the local cache, and opening Agents uses `omarchy-shell shell summon`. Volume and the output list come from PipeWire. The hot corner reads the pointer with `hyprctl`. Blur adds and removes one Hyprland window rule for this panel.
+It calls the Omarchy commands for Wi-Fi, Bluetooth, brightness, power profiles, theme, wallpaper, idle, night light, notification silencing, audio output, screen capture, and moving the bar widget. Night light status comes from `omarchy-toggle-nightlight --status`. Do Not Disturb is read from Omarchy's notification quiet file and changed with `omarchy-shell notifications setDnd`. Agent usage is the local cache, and opening Agents uses `omarchy-shell shell summon`. Volume and the output list come from PipeWire. The hot corner reads the pointer with `hyprctl`.
 
 ## What it reads and changes
 

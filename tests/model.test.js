@@ -273,10 +273,10 @@ test("dragging a home control lands on the widget under the pointer", () => {
   assert.equal(Model.dropTarget("wifi", "wifi", [], 0, 0).index, 0)
 })
 
-test("text and box settings fall back to the middle, and glass stays clear", () => {
+test("text and box settings fall back to the middle, and glass starts solid", () => {
   assert.equal(Model.textSize("nope"), "medium")
   assert.equal(Model.boxSize("large"), "large")
-  assert.equal(Model.transparency(undefined), 100)
+  assert.equal(Model.transparency(undefined), 0)
   assert.equal(Model.transparency("clear"), 100)
   assert.equal(Model.transparency("regular"), 35)
   assert.equal(Model.transparency("solid"), 0)
@@ -303,7 +303,7 @@ test("text and box settings fall back to the middle, and glass stays clear", () 
   assert.equal(Model.panelColor("clear", 0, 0, 0, 10).a, 0)
   assert.equal(Model.panelColor("solid", 0, 0, 0, 80).a, 1)
   const broken = Model.panelColor("nope", 2, -1, NaN, NaN)
-  assert.equal(broken.a, 0)
+  assert.equal(broken.a, 1)
   assert.equal(broken.r, 1)
   assert.equal(broken.b, 0)
   assert.equal(Model.blurGain(0), 0)

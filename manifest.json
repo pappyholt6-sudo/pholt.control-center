@@ -67,7 +67,7 @@
         "min": 0,
         "max": 100,
         "step": 1,
-        "defaultValue": 100,
+        "defaultValue": 0,
         "description": "How much of the desktop shows through the panel. 100 is clear and 0 is solid."
       }
     ]

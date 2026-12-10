@@ -39,7 +39,7 @@ BarWidget {
   readonly property string layoutMode: Model.layoutMode(setting("layout", "grid"))
   readonly property string textSize: Model.textSize(setting("textSize", "medium"))
   readonly property string boxSize: Model.boxSize(setting("boxSize", "medium"))
-  readonly property int transparency: Model.transparency(setting("transparency", 100))
+  readonly property int transparency: Model.transparency(setting("transparency", 0))
   readonly property int blur: Model.blur(setting("blur", 0))
   readonly property bool showIslandClock: presentation === "island"
   readonly property bool stackIsland: vertical && showIslandClock

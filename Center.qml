@@ -26,7 +26,7 @@ PanelKeyCatcher {
   property string layoutMode: "grid"
   property string textSize: "medium"
   property string boxSize: "medium"
-  property int transparency: 100
+  property int transparency: 0
   property int blur: 0
   // -1 means show the saved value. 0 is a real preview of a solid or sharp panel.
   property real transparencyDrag: -1

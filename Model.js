@@ -210,11 +210,12 @@ function boxSize(value) {
 
 // 100 is the clear panel the desktop shows through. 0 is solid.
 // Older settings stored the words clear, regular, and solid.
+// A missing value starts solid.
 function transparency(value) {
   if (value === "clear") return 100
   if (value === "solid") return 0
   if (value === "regular") return 35
-  return clampLevel(value, 100)
+  return clampLevel(value, 0)
 }
 
 function blur(value) {

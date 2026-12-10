@@ -1,6 +1,6 @@
 # Control Center
 
-![Control Center](https://raw.githubusercontent.com/pappyholt6-sudo/pholt.control-center/assets/preview.png)
+![Control Center](preview.png)
 
 ![The next page](https://raw.githubusercontent.com/pappyholt6-sudo/pholt.control-center/assets/page.png)
 

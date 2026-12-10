@@ -253,9 +253,11 @@ function boxScale(value) {
   return 1
 }
 
+// Plates behind buttons, sliders, and cards. The transparency slider does not
+// change this. It changes only the panel fill behind them.
 function washAlpha(value) {
-  var level = transparency(value)
-  return (400 + (100 - level) * 24) / 10000
+  void value
+  return 0.28
 }
 
 // Clear (100) drops the card fill so a black theme does not paint over the

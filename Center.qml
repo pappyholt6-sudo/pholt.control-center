@@ -110,7 +110,8 @@ PanelKeyCatcher {
   // The layer rule can only switch the full desktop blur on, which snaps from
   // clear to a dark cloud at the first slider step. It stays off.
   readonly property bool compositorBlur: false
-  readonly property real washAlpha: Model.washAlpha(shownTransparency)
+  // Buttons, sliders, and cards keep this plate. shownTransparency changes panelFill only.
+  readonly property real washAlpha: Model.washAlpha()
   readonly property color wash: Qt.rgba(ink.r, ink.g, ink.b, washAlpha)
   readonly property color panelFill: {
     var base = Commons.Color.popups.background
@@ -962,10 +963,8 @@ PanelKeyCatcher {
     modulesRequested(next)
   }
 
-  // The card behind this page is the shell popup surface. Its fill is the
-  // theme background, which stays black when that color is opaque. The
-  // transparency slider removes that fill. Blur does not tint it; the frost
-  // item draws the desktop behind the card, and the buttons keep their wash.
+  // The card behind this page is the shell popup surface. The transparency
+  // slider changes only that fill. Text, buttons, and sliders keep their color.
   function paintPanel() {
     if (panelPainted) return
     var node = parent

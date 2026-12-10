@@ -112,7 +112,7 @@
   "settings.boxSize": "Box size",
   "settings.transparency": "Transparency",
   "settings.percent": "%1%%",
-  "settings.glassDetail": "100 lets the desktop show through, and 0 is solid.",
+  "settings.glassDetail": "100 clears the background, and 0 is solid. Text, buttons, and sliders stay put.",
   "settings.size.small": "Small",
   "settings.size.medium": "Medium",
   "settings.size.large": "Large"

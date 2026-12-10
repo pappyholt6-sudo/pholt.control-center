@@ -47,7 +47,7 @@ These are the same controls as the settings page. `omarchy bar set` can change t
 | `layout` | `grid`, `stack` | `grid` | Grid uses two columns. Stack uses one. |
 | `textSize` | `small`, `medium`, `large` | `medium` | Label size inside the panel. |
 | `boxSize` | `small`, `medium`, `large` | `medium` | Control size inside the panel. |
-| `transparency` | `0`–`100` | `0` | How much of the desktop shows through. 100 is clear and 0 is solid. |
+| `transparency` | `0`–`100` | `0` | How much of the desktop shows through the background. Text, buttons, and sliders stay put. 100 is clear and 0 is solid. |
 
 ```bash
 omarchy bar set pholt.control-center presentation island

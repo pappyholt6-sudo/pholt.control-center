@@ -68,7 +68,7 @@
         "max": 100,
         "step": 1,
         "defaultValue": 0,
-        "description": "How much of the desktop shows through the panel. 100 is clear and 0 is solid."
+        "description": "How much of the desktop shows through the panel background. Text, buttons, and sliders stay put. 100 is clear and 0 is solid."
       }
     ]
   }

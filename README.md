@@ -1,5 +1,7 @@
 # Control Center
 
+![Control Center open over the desktop](preview.jpg)
+
 A control center for the Omarchy shell. It opens a glass panel for Wi-Fi, Bluetooth, battery, audio, Do Not Disturb, theme, wallpaper, sound, brightness, stay awake, night light, the calendar, memory, screen capture, media, and agent usage. Wi-Fi, Bluetooth, and power modes open inside the panel.
 
 The panel can grow from an icon at the end of the bar, or replace the center clock with a time pill. A hot corner is off until you turn it on.

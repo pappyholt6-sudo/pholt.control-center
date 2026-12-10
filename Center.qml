@@ -105,9 +105,8 @@ PanelKeyCatcher {
   readonly property int shownTransparency: transparencyDrag >= 0
     ? Math.round(Math.max(0, Math.min(1, transparencyDrag)) * 100)
     : Model.transparency(transparency)
-  readonly property int shownBlur: blurDrag >= 0
-    ? Math.round(Math.max(0, Math.min(1, blurDrag)) * 100)
-    : Model.blur(blur)
+  // The blur slider is gone. A saved value no longer frosts the panel.
+  readonly property int shownBlur: 0
   // The layer rule can only switch the full desktop blur on, which snaps from
   // clear to a dark cloud at the first slider step. It stays off.
   readonly property bool compositorBlur: false
@@ -926,7 +925,7 @@ PanelKeyCatcher {
         nudge(focusId, dx)
         return
       }
-      if (page === "settings" && (focusId === "glass" || focusId === "frost")) {
+      if (page === "settings" && focusId === "glass") {
         nudgeAppearance(focusId, dx)
         return
       }
@@ -944,13 +943,6 @@ PanelKeyCatcher {
         transparencyDrag = next / 100
         transparencyRequested(next)
       }
-    } else if (id === "frost") {
-      var nextBlur = Model.blur(shownBlur + step)
-      if (nextBlur === blur) blurDrag = -1
-      else {
-        blurDrag = nextBlur / 100
-        blurRequested(nextBlur)
-      }
     }
   }
 
@@ -962,17 +954,6 @@ PanelKeyCatcher {
     else {
       transparencyDrag = next / 100
       transparencyRequested(next)
-    }
-  }
-
-  function previewBlur(fraction) { blurDrag = fraction }
-
-  function commitBlur(fraction) {
-    var next = Model.levelFromFraction(fraction)
-    if (next === blur) blurDrag = -1
-    else {
-      blurDrag = next / 100
-      blurRequested(next)
     }
   }
 
@@ -2920,20 +2901,6 @@ PanelKeyCatcher {
           onHovered: center.focusId = "glass"
           onChanged: function(fraction) { center.previewTransparency(fraction) }
           onCommitted: function(fraction) { center.commitTransparency(fraction) }
-        }
-        SliderPill {
-          width: parent.width
-          focusKey: "frost"
-          glyph: "\u{F0299}"
-          caption: strings.t("settings.blur")
-          valueText: strings.t("settings.percent").arg(Commons.I18n.formatNumber(center.shownBlur))
-          fraction: center.shownBlur / 100
-          focused: center.focusId === "frost"
-          ink: center.ink
-          accent: center.accent
-          onHovered: center.focusId = "frost"
-          onChanged: function(fraction) { center.previewBlur(fraction) }
-          onCommitted: function(fraction) { center.commitBlur(fraction) }
         }
         PlainText {
           width: parent.width

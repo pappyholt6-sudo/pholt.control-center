@@ -994,8 +994,7 @@ function settingsTargets(value, layout) {
     { id: "box:small", row: 6, col: 0 },
     { id: "box:medium", row: 6, col: 1 },
     { id: "box:large", row: 6, col: 2 },
-    { id: "glass", row: 7, col: 0 },
-    { id: "frost", row: 8, col: 0 }
+    { id: "glass", row: 7, col: 0 }
   ]
 }
 

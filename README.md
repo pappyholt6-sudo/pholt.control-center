@@ -6,8 +6,6 @@
 
 ![The Control Center panel](https://raw.githubusercontent.com/pappyholt6-sudo/pholt.control-center/assets/panel.png)
 
-![Control Center settings](https://raw.githubusercontent.com/pappyholt6-sudo/pholt.control-center/assets/settings.png)
-
 A control center for the Omarchy shell. It opens a glass panel for Wi-Fi, Bluetooth, battery, audio, Do Not Disturb, theme, wallpaper, sound, brightness, stay awake, night light, the calendar, memory, screen capture, media, and agent usage. Wi-Fi, Bluetooth, and power modes open inside the panel.
 
 The panel can grow from an icon at the end of the bar, or replace the center clock with a time pill. On a vertical bar the island stacks the time. The icon and the time use the bar's own foreground, so a clear bar and every theme stay readable. A hot corner is off until you turn it on, and it stays off while the screen is locked or a fullscreen window covers the bar.
@@ -33,7 +31,7 @@ Click the icon, or the time pill in island mode, to open the panel. Click outsid
 - Theme and wallpaper list what is already installed on this computer.
 - Screen capture takes a region, a window, or the whole screen.
 - Agents shows the usage Omarchy has already cached, and opens the Agents panel.
-- Settings, at the bottom of the panel, change where it opens, the hot corner, the layout, text size, box size, transparency, and blur.
+- Settings, at the bottom of the panel, change where it opens, the hot corner, the layout, text size, box size, and transparency.
 - Hover a control and drag the dotted handle on its side to move it. Rest the pointer at the side of the panel to turn the page.
 
 Keyboard focus follows the controls. Escape closes a password prompt, then the panel.
@@ -50,7 +48,6 @@ These are the same controls as the settings page. `omarchy bar set` can change t
 | `textSize` | `small`, `medium`, `large` | `medium` | Label size inside the panel. |
 | `boxSize` | `small`, `medium`, `large` | `medium` | Control size inside the panel. |
 | `transparency` | `0`–`100` | `100` | How much of the desktop shows through. 100 is clear and 0 is solid. |
-| `blur` | `0`–`100` | `0` | How much this panel frosts what shows through. 0 stays sharp. |
 
 ```bash
 omarchy bar set pholt.control-center presentation island

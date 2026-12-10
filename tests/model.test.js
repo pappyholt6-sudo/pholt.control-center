@@ -205,7 +205,7 @@ test("pages pack by height and a drag lands on the chosen index", () => {
   const keys = Model.settingsTargets("wifi", "grid").map((row) => row.id)
   assert.equal(keys.includes("text:medium"), true)
   assert.equal(keys.includes("glass"), true)
-  assert.equal(keys.includes("frost"), true)
+  assert.equal(keys.includes("frost"), false)
   assert.equal(keys.includes("glass:clear"), false)
   assert.equal(keys.includes("up:wifi"), false)
   assert.equal(keys.includes("down:wifi"), false)

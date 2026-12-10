@@ -111,9 +111,8 @@
   "settings.textSize": "Text size",
   "settings.boxSize": "Box size",
   "settings.transparency": "Transparency",
-  "settings.blur": "Blur",
   "settings.percent": "%1%%",
-  "settings.glassDetail": "100 lets the desktop show through, and 0 is solid. Blur frosts only this panel, and 0 leaves it sharp.",
+  "settings.glassDetail": "100 lets the desktop show through, and 0 is solid.",
   "settings.size.small": "Small",
   "settings.size.medium": "Medium",
   "settings.size.large": "Large"

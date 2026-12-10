@@ -1,6 +1,10 @@
 # Control Center
 
-![Control Center](https://raw.githubusercontent.com/pappyholt6-sudo/pholt.control-center/assets/preview.png)
+![Control Center](https://raw.githubusercontent.com/pappyholt6-sudo/pholt.control-center/assets/home.png)
+
+![The next page](https://raw.githubusercontent.com/pappyholt6-sudo/pholt.control-center/assets/page.png)
+
+![Settings](https://raw.githubusercontent.com/pappyholt6-sudo/pholt.control-center/assets/settings.png)
 
 A control center for the Omarchy shell. It opens a glass panel for Wi-Fi, Bluetooth, battery, audio, Do Not Disturb, theme, wallpaper, sound, brightness, stay awake, night light, the calendar, memory, screen capture, media, and agent usage. Wi-Fi, Bluetooth, and power modes open inside the panel.
 

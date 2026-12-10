@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 
 // Dots on the reading-direction start edge. The control reveals them while
 // the pointer is over it. Only this strip starts a reorder.
@@ -123,5 +124,5 @@ Item {
     }
   }
 
-  Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+  Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 }

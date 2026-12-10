@@ -849,6 +849,59 @@ function shiftMonth(year, month, delta) {
   return { year: cursor.getFullYear(), month: cursor.getMonth() }
 }
 
+// Night light status from `omarchy-toggle-nightlight --status`. Anything that
+// is not a short JSON object with a boolean enabled flag is dropped.
+function parseNightStatus(text) {
+  var raw = String(text || "").replace(/^\s+|\s+$/g, "")
+  if (!raw || raw.length > 200 || raw.indexOf("<") !== -1) return null
+  var body
+  try { body = JSON.parse(raw) } catch (error) { return null }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return null
+  if (typeof body.enabled !== "boolean") return null
+  return { enabled: body.enabled }
+}
+
+// quiet.json from the notification store. Missing or unexpected content is
+// not a guess: the caller decides what a missing file means.
+function parseQuiet(text) {
+  var raw = String(text || "")
+  if (!raw.trim() || raw.length > 4096 || raw.indexOf("<") !== -1) return null
+  var body
+  try { body = JSON.parse(raw) } catch (error) { return null }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return null
+  if (typeof body.dnd !== "boolean") return null
+  return { dnd: body.dnd }
+}
+
+// The bar facade hands over the layout object itself. A full shell document
+// is accepted too. Anything else is not a layout.
+function layoutDocument(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null
+  if (value.bar && value.bar.layout && typeof value.bar.layout === "object") return value
+  for (var i = 0; i < SECTIONS.length; i++) {
+    if (Object.prototype.hasOwnProperty.call(value, SECTIONS[i]))
+      return { bar: { layout: value } }
+  }
+  return null
+}
+
+// Argv for `omarchy bar move`. Only this plugin and the clock, and only a
+// known section. No shell string, so a section name cannot become a command.
+function moveCommand(id, section, index, selfId) {
+  var widget = String(id || "")
+  var own = String(selfId || "")
+  if (!own || (widget !== own && widget !== "omarchy.clock")) return null
+  var allowed = false
+  for (var i = 0; i < SECTIONS.length; i++) if (SECTIONS[i] === String(section || "")) allowed = true
+  if (!allowed) return null
+  var cmd = ["omarchy", "bar", "move", widget, "--section", String(section)]
+  if (index === undefined || index === null || index === "") return cmd
+  var n = Math.floor(Number(index))
+  if (!isFinite(n) || n < 0 || n > 64) return null
+  cmd.push("--index", String(n))
+  return cmd
+}
+
 function parseBrightness(text) {
   var lines = String(text || "").split(/\r?\n/)
   for (var i = lines.length - 1; i >= 0; i--) {
@@ -1231,6 +1284,10 @@ if (typeof module !== "undefined" && module.exports) {
     weekStartFromQt: weekStartFromQt,
     monthGrid: monthGrid,
     shiftMonth: shiftMonth,
+    parseNightStatus: parseNightStatus,
+    parseQuiet: parseQuiet,
+    layoutDocument: layoutDocument,
+    moveCommand: moveCommand,
     parseBrightness: parseBrightness,
     parseMeminfo: parseMeminfo,
     parseLoadavg: parseLoadavg,

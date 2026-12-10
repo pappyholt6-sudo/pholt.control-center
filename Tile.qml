@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import qs.Commons
+import qs.Commons as Commons
 import "Model.js" as Model
 
 // A rounded control-center tile. The face scales a little on press; the

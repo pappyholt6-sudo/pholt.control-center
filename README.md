@@ -4,7 +4,7 @@
 
 A control center for the Omarchy shell. It opens a glass panel for Wi-Fi, Bluetooth, battery, audio, Do Not Disturb, theme, wallpaper, sound, brightness, stay awake, night light, the calendar, memory, screen capture, media, and agent usage. Wi-Fi, Bluetooth, and power modes open inside the panel.
 
-The panel can grow from an icon at the end of the bar, or replace the center clock with a time pill. A hot corner is off until you turn it on.
+The panel can grow from an icon at the end of the bar, or replace the center clock with a time pill. On a vertical bar the island stacks the time. The icon and the time use the bar's own foreground, so a clear bar and every theme stay readable. A hot corner is off until you turn it on, and it stays off while the screen is locked or a fullscreen window covers the bar.
 
 ## Install
 
@@ -57,7 +57,7 @@ Switching to the island parks the clock in the tray. Switching back puts the clo
 
 Omarchy, with the shell running. The helpers use Python 3 from the standard library. Nothing is installed with pip, and the plugin does not download anything.
 
-It calls the Omarchy commands for Wi-Fi, Bluetooth, brightness, power profiles, theme, wallpaper, idle, audio output, and screen capture. Volume and the output list come from PipeWire. The hot corner reads the pointer with `hyprctl`. Blur adds and removes one Hyprland window rule for this panel.
+It calls the Omarchy commands for Wi-Fi, Bluetooth, brightness, power profiles, theme, wallpaper, idle, night light, notification silencing, audio output, screen capture, and moving the bar widget. Night light status comes from `omarchy-toggle-nightlight --status`. Do Not Disturb is read from Omarchy's notification quiet file and changed with `omarchy-shell notifications setDnd`. Agent usage is the local cache, and opening Agents uses `omarchy-shell shell summon`. Volume and the output list come from PipeWire. The hot corner reads the pointer with `hyprctl`. Blur adds and removes one Hyprland window rule for this panel.
 
 ## What it reads and changes
 

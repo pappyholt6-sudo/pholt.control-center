@@ -97,6 +97,7 @@ PanelKeyCatcher {
   property int btScanStops: 0
 
   readonly property real preferredHeight: deck.implicitHeight
+  readonly property string quietPath: Quickshell.env("HOME") + "/.local/state/omarchy/notifications/quiet.json"
   readonly property color ink: Commons.Color.popups.text
   readonly property color accent: Commons.Color.accent
   readonly property real typeScale: Model.textScale(textSize)
@@ -292,40 +293,22 @@ PanelKeyCatcher {
   }
 
   function readNight() {
-    var result = IpcRegistry.call("nightlight", "status", [])
-    if (!result || result.ran !== true) {
-      nightKnown = false
-      return
-    }
-    try {
-      var body = JSON.parse(result.output || "")
-      nightKnown = true
-      nightOn = !!body.enabled
-    } catch (error) {
-      nightKnown = false
-    }
+    if (nightWrite.running || nightRead.running) return
+    nightRead.running = true
   }
 
   function readDnd() {
-    var result = IpcRegistry.call("notifications", "isDnd", [])
-    if (!result || result.ran !== true) {
-      dndKnown = false
-      return
-    }
-    var out = String(result.output || "").replace(/\s+/g, "")
-    if (out !== "on" && out !== "off") {
-      dndKnown = false
-      return
-    }
-    dndKnown = true
-    dndOn = out === "on"
+    if (dndWrite.running || dndRead.running) return
+    dndRead.running = true
   }
 
   function setDnd(enabled) {
-    if (!dndKnown) return
-    dndOn = !!enabled
-    var result = IpcRegistry.call("notifications", "setDnd", [dndOn ? "on" : "off"])
-    if (!result || result.ran !== true) dndKnown = false
+    if (!dndKnown || dndWrite.running) return
+    var want = !!enabled
+    if (want === dndOn) return
+    dndOn = want
+    dndWrite.command = ["omarchy-shell", "notifications", "setDnd", want ? "on" : "off"]
+    dndWrite.running = true
     dndSettle.restart()
   }
 
@@ -337,10 +320,12 @@ PanelKeyCatcher {
   }
 
   function setNight(enabled) {
-    if (!nightKnown) return
-    nightOn = enabled
-    var result = IpcRegistry.call("nightlight", enabled ? "enable" : "disable", [])
-    if (!result || result.ran !== true) nightKnown = false
+    if (!nightKnown || nightWrite.running) return
+    var want = !!enabled
+    if (want === nightOn) return
+    nightOn = want
+    nightWrite.command = ["omarchy-shell", "nightlight", want ? "enable" : "disable"]
+    nightWrite.running = true
     nightSettle.restart()
   }
 
@@ -399,9 +384,7 @@ PanelKeyCatcher {
   }
 
   function openAgents() {
-    var result = IpcRegistry.call("shell", "summon", ["omarchy.agents", ""])
-    if (!result || result.ran !== true || String(result.output || "") !== "ok")
-      Quickshell.execDetached(["omarchy-shell", "shell", "summon", "omarchy.agents"])
+    Quickshell.execDetached(["omarchy-shell", "shell", "summon", "omarchy.agents"])
   }
 
   function refreshAudioOutputs() {
@@ -1421,7 +1404,7 @@ PanelKeyCatcher {
   onLayoutModeChanged: if (panelOpen) ensureFocus()
   onFocusIdChanged: reveal(focusedItem())
 
-  Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+  Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
   Timer { id: statsTimer; interval: 2000; repeat: true; running: panelOpen; onTriggered: refreshStats() }
   Timer { id: awakeSettle; interval: 400; onTriggered: if (!awakeRead.running) awakeRead.running = true }
@@ -1478,6 +1461,56 @@ PanelKeyCatcher {
     function onDiscoveringChanged() {
       if (center.adapter && !center.adapter.discovering && !(center.panelOpen && center.page === "bluetooth"))
         center.btScanOwed = false
+    }
+  }
+
+  Process {
+    id: nightRead
+    command: ["omarchy-toggle-nightlight", "--status"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        var parsed = Model.parseNightStatus(text)
+        center.nightKnown = !!parsed
+        if (parsed) center.nightOn = parsed.enabled
+      }
+    }
+    onExited: function(code) { if (code !== 0) center.nightKnown = false }
+  }
+
+  Process {
+    id: nightWrite
+    onExited: function(code) {
+      if (code !== 0) center.nightKnown = false
+      Qt.callLater(center.readNight)
+    }
+  }
+
+  Process {
+    id: dndRead
+    command: ["cat", center.quietPath]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        var parsed = Model.parseQuiet(text)
+        if (!parsed) return
+        center.dndKnown = true
+        center.dndOn = parsed.dnd
+      }
+    }
+    onExited: function(code) {
+      if (code !== 0) {
+        center.dndKnown = true
+        center.dndOn = false
+      }
+    }
+  }
+
+  Process {
+    id: dndWrite
+    onExited: function(code) {
+      if (code !== 0) center.dndKnown = false
+      Qt.callLater(center.readDnd)
     }
   }
 

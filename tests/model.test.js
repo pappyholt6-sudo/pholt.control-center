@@ -22,6 +22,34 @@ test("hot corner stays off unless the setting explicitly enables it", () => {
   assert.equal(Model.presentationMode("nope"), "corner")
 })
 
+test("night light and quiet files only accept a boolean flag", () => {
+  assert.deepEqual(Model.parseNightStatus('{"enabled":true,"temperature":4000}\n'), { enabled: true })
+  assert.equal(Model.parseNightStatus('{"enabled":"yes"}'), null)
+  assert.equal(Model.parseNightStatus("<img>"), null)
+  assert.deepEqual(Model.parseQuiet('{"dnd":false}\n'), { dnd: false })
+  assert.equal(Model.parseQuiet('{"dnd":1}'), null)
+  assert.equal(Model.parseQuiet(""), null)
+})
+
+test("a facade layout and a bar move stay inside the public command", () => {
+  const layout = {
+    center: [{ id: "omarchy.clock" }],
+    right: [{ id: "pholt.control-center" }]
+  }
+  const config = Model.layoutDocument(layout)
+  assert.equal(config.bar.layout.center[0].id, "omarchy.clock")
+  assert.equal(Model.layoutDocument({ bar: { layout: layout } }).bar.layout, layout)
+  assert.equal(Model.layoutDocument({ theme: "nope" }), null)
+  assert.deepEqual(
+    Model.moveCommand("pholt.control-center", "center", 0, "pholt.control-center"),
+    ["omarchy", "bar", "move", "pholt.control-center", "--section", "center", "--index", "0"]
+  )
+  assert.equal(Model.moveCommand("omarchy.clock", "tray", 0, "pholt.control-center")[3], "omarchy.clock")
+  assert.equal(Model.moveCommand("omarchy.agents", "center", 0, "pholt.control-center"), null)
+  assert.equal(Model.moveCommand("pholt.control-center", "nowhere", 0, "pholt.control-center"), null)
+  assert.equal(Model.moveCommand("pholt.control-center", "right", null, "pholt.control-center").includes("--index"), false)
+})
+
 test("brightness, memory, and load parsers reject junk and clamp", () => {
   assert.equal(Model.parseBrightness("42\n"), 42)
   assert.equal(Model.parseBrightness("nope\n150%"), 100)

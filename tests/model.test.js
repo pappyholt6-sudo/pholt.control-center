@@ -148,6 +148,55 @@ test("island parks a centered clock and corner puts it back", () => {
   assert.equal(Model.cornerPlan("pholt.control-center", { section: "../etc", index: 0 }).length, 1)
 })
 
+test("removing the island can ask for the clock back once", () => {
+  const cmd = Model.clockRestoreCommand({ section: "center", index: 0 }, "/tmp/restore-clock")
+  assert.deepEqual(cmd, ["python3", "/tmp/restore-clock", "center", "0"])
+  assert.equal(Model.clockRestoreCommand({ section: "../etc", index: 0 }, "/tmp/restore-clock"), null)
+  assert.equal(Model.clockRestoreCommand({ section: "center", index: 0 }, ""), null)
+  assert.equal(Model.clockRestoreCommand(null, "/tmp/restore-clock"), null)
+  assert.equal(Model.claimClockRestore(50000), true)
+  assert.equal(Model.claimClockRestore(51000), false)
+  assert.equal(Model.claimClockRestore(52000), true)
+})
+
+test("a removed island puts the clock back, and a reload leaves it parked", () => {
+  const fs = require("node:fs")
+  const os = require("node:os")
+  const path = require("node:path")
+  const { spawnSync } = require("node:child_process")
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cc-clock-"))
+  const config = path.join(dir, "shell.json")
+  const log = path.join(dir, "move.log")
+  const fake = path.join(dir, "omarchy")
+  fs.writeFileSync(fake, "#!/bin/sh\nprintf '%s\\n' \"$*\" >> " + JSON.stringify(log) + "\n")
+  fs.chmodSync(fake, 0o755)
+  const script = path.join(__dirname, "../bin/restore-clock")
+  const clock = { id: "omarchy.clock", format: "dddd h:mm AP", formatAlt: "d MMMM 'W'ww yyyy" }
+
+  function run(attempts) {
+    return spawnSync("python3", [script, "center", "0", config, fake, String(attempts)], { encoding: "utf8" })
+  }
+
+  fs.writeFileSync(config, JSON.stringify({
+    bar: { layout: { center: [{ id: "pholt.control-center", presentation: "island" }], tray: [clock] } }
+  }))
+  assert.equal(run(1).status, 0)
+  assert.equal(fs.existsSync(log), false)
+
+  fs.writeFileSync(config, JSON.stringify({ bar: { layout: { center: [], tray: [clock] } } }))
+  assert.equal(run(1).status, 0)
+  assert.equal(fs.readFileSync(log, "utf8").trim(), "bar move omarchy.clock --section center --index 0")
+
+  fs.writeFileSync(config, JSON.stringify({ bar: { layout: { center: [clock], tray: [] } } }))
+  fs.rmSync(log)
+  assert.equal(run(1).status, 0)
+  assert.equal(fs.existsSync(log), false)
+
+  fs.writeFileSync(config, JSON.stringify({ bar: { layout: { center: [], right: [] } } }))
+  assert.equal(spawnSync("python3", [script, "../etc", "0", config, fake, "1"], { encoding: "utf8" }).status, 0)
+  assert.equal(fs.existsSync(log), false)
+})
+
 test("settings copy keeps unrelated widget keys and can clear the park", () => {
   const next = Model.nextEntry(
     { id: "pholt.control-center", presentation: "corner", powerbarInstance: "pw" },

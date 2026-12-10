@@ -1,10 +1,6 @@
 # Control Center
 
-![Control Center open over the desktop](https://raw.githubusercontent.com/pappyholt6-sudo/pholt.control-center/assets/preview.jpg)
-
-![Control Center on the right of the desktop](https://raw.githubusercontent.com/pappyholt6-sudo/pholt.control-center/assets/desktop.jpg)
-
-![The Control Center panel](https://raw.githubusercontent.com/pappyholt6-sudo/pholt.control-center/assets/panel.png)
+![Control Center](https://raw.githubusercontent.com/pappyholt6-sudo/pholt.control-center/assets/preview.png)
 
 A control center for the Omarchy shell. It opens a glass panel for Wi-Fi, Bluetooth, battery, audio, Do Not Disturb, theme, wallpaper, sound, brightness, stay awake, night light, the calendar, memory, screen capture, media, and agent usage. Wi-Fi, Bluetooth, and power modes open inside the panel.
 
@@ -54,7 +50,7 @@ omarchy bar set pholt.control-center presentation island
 omarchy bar set pholt.control-center hotCorner on
 ```
 
-Switching to the island parks the clock in the tray. Switching back puts the clock where it was.
+Switching to the island parks the clock in the tray. Switching back, or removing the island from the bar, puts the clock where it was.
 
 ## Dependencies
 
@@ -77,7 +73,7 @@ It calls the Omarchy commands for Wi-Fi, Bluetooth, brightness, power profiles, 
 omarchy plugin remove pholt.control-center
 ```
 
-That disables the widget and deletes this clone. The repository on GitHub stays.
+That disables the widget and deletes this clone. The repository on GitHub stays. If the island was showing, the clock returns to where it was.
 
 ## Tests
 

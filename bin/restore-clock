@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Put the clock back when the island leaves the bar.
+
+Island mode parks omarchy.clock in the tray. Removing the control center
+drops only that widget, so the clock would stay in the drawer. This waits
+until the plugin is gone from shell.json, then moves the clock back to the
+section it left. A reload keeps the plugin on the bar, and the wait ends
+without moving anything.
+"""
+
+import fcntl
+import json
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+SECTIONS = ("left", "centerBegin", "center", "centerEnd", "right", "tray")
+SELF = "pholt.control-center"
+CLOCK = "omarchy.clock"
+
+
+def entry_id(entry):
+    if isinstance(entry, str):
+        return entry
+    if isinstance(entry, dict):
+        return str(entry.get("id") or "")
+    return ""
+
+
+def section_entries(config, section):
+    bar = config.get("bar") if isinstance(config, dict) else None
+    layout = bar.get("layout") if isinstance(bar, dict) else None
+    entries = layout.get(section) if isinstance(layout, dict) else None
+    return entries if isinstance(entries, list) else []
+
+
+def present(config, widget):
+    for section in SECTIONS:
+        for entry in section_entries(config, section):
+            if entry_id(entry) == widget:
+                return True
+    return False
+
+
+def clock_at(config, section, index):
+    entries = section_entries(config, section)
+    return 0 <= index < len(entries) and entry_id(entries[index]) == CLOCK
+
+
+def main():
+    if len(sys.argv) < 3 or sys.argv[1] not in SECTIONS:
+        return 0
+    try:
+        index = int(sys.argv[2])
+    except ValueError:
+        return 0
+    if index < 0 or index > 64:
+        return 0
+    config_path = Path(sys.argv[3]).expanduser() if len(sys.argv) > 3 else Path.home() / ".config/omarchy/shell.json"
+    mover = sys.argv[4] if len(sys.argv) > 4 else "omarchy"
+    try:
+        attempts = int(sys.argv[5]) if len(sys.argv) > 5 else 20
+    except ValueError:
+        attempts = 20
+    attempts = max(1, min(40, attempts))
+
+    def load():
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+        return config if isinstance(config, dict) else None
+
+    for _ in range(attempts):
+        try:
+            config = load()
+        except (OSError, UnicodeError, json.JSONDecodeError):
+            time.sleep(0.1)
+            continue
+        if config is None or present(config, SELF):
+            time.sleep(0.1)
+            continue
+        lock_path = Path("/tmp/pholt-control-center-restore.lock")
+        with lock_path.open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            try:
+                config = load()
+            except (OSError, UnicodeError, json.JSONDecodeError):
+                return 0
+            if config is None or present(config, SELF):
+                return 0
+            if not present(config, CLOCK) or clock_at(config, sys.argv[1], index):
+                return 0
+            subprocess.run(
+                [mover, "bar", "move", CLOCK, "--section", sys.argv[1], "--index", str(index)],
+                check=False,
+            )
+        return 0
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -8,7 +8,8 @@ import "Model.js" as Model
 
 // Bar face for the control center. Corner mode is an icon at the end of the
 // bar; island mode is the time, and choosing it parks the clock in the tray.
-// The hot corner is a separate window and exists only while its setting is on.
+// Removing the island puts that clock back. The hot corner is a separate
+// window and exists only while its setting is on.
 BarWidget {
   id: root
   moduleName: "pholt.control-center"
@@ -21,6 +22,10 @@ BarWidget {
   property string moveMode: ""
   property var movePlan: null
   property var moveSteps: []
+  // Where the clock was before the island took its place. Kept here, not only
+  // in settings, so removing the widget can still put the clock back after
+  // its entry is gone.
+  property var parkedClock: null
   property bool cornerOwns: false
   property string pendingMode: ""
   property date islandNow: new Date()
@@ -164,8 +169,33 @@ BarWidget {
     moveSteps = []
     if (failed) moveFailed = true
     if (!save) return
-    if (mode === "island") persist({ presentation: "island", clockPark: plan ? plan.park : null })
-    else if (mode === "corner") persist({ presentation: "corner", clockPark: null })
+    if (mode === "island") {
+      var park = Model.clockPark(plan ? plan.park : null)
+      if (park) parkedClock = park
+      persist({ presentation: "island", clockPark: plan ? plan.park : null })
+    } else if (mode === "corner") {
+      parkedClock = null
+      persist({ presentation: "corner", clockPark: null })
+    }
+  }
+
+  function noteParkedClock() {
+    if (presentation !== "island") return
+    var park = Model.clockPark(setting("clockPark", null))
+    if (park) parkedClock = park
+  }
+
+  function scriptPath(name) {
+    var text = String(Qt.resolvedUrl("bin/" + name))
+    if (text.indexOf("file://") === 0) text = text.slice(7)
+    return text
+  }
+
+  function restoreClock() {
+    var park = parkedClock
+    if (!park || !Model.claimClockRestore(Date.now())) return
+    var cmd = Model.clockRestoreCommand(park, scriptPath("restore-clock"))
+    if (cmd) Quickshell.execDetached(cmd)
   }
 
   function pumpMoves() {
@@ -234,6 +264,10 @@ BarWidget {
     if (!cornerOwns) return
     close()
   }
+
+  Component.onCompleted: noteParkedClock()
+  onSettingsChanged: noteParkedClock()
+  Component.onDestruction: restoreClock()
 
   onPresentationChanged: if (cornerOwns) {
     cornerOwns = false

@@ -1190,6 +1190,27 @@ function cornerPlan(selfId, park) {
   return moves
 }
 
+// One removal can destroy a widget on every monitor. The first claim wins
+// for two seconds, which is long enough for those destructions and short
+// enough that a later removal can put the clock back again.
+var clockRestoreAt = 0
+function claimClockRestore(now) {
+  var t = Number(now)
+  if (!isFinite(t)) return false
+  if (clockRestoreAt !== 0 && t - clockRestoreAt < 2000) return false
+  clockRestoreAt = t
+  return true
+}
+
+// Argv for bin/restore-clock. The section and index already passed clockPark,
+// and the script path is this plugin's own file, not a setting.
+function clockRestoreCommand(park, script) {
+  var saved = clockPark(park)
+  var file = String(script || "")
+  if (!saved || !file || file.indexOf("\u0000") !== -1) return null
+  return ["python3", file, saved.section, String(saved.index)]
+}
+
 function pointerInCorner(px, py, screenWidth, zoneSize) {
   var x = Number(px)
   var y = Number(py)
@@ -1356,6 +1377,8 @@ if (typeof module !== "undefined" && module.exports) {
     nextEntry: nextEntry,
     islandPlan: islandPlan,
     cornerPlan: cornerPlan,
+    claimClockRestore: claimClockRestore,
+    clockRestoreCommand: clockRestoreCommand,
     pointerInCorner: pointerInCorner,
     pointerHeld: pointerHeld,
     pointerOverCard: pointerOverCard,

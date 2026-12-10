@@ -99,7 +99,7 @@
   "settings.islandDetail": "A centered pill shows the time and takes the clock's place.",
   "settings.hotCorner": "Hot corner",
   "settings.hotCornerDetail": "Off until you turn it on. Push the pointer into the top-right corner, or hover the clock while the island is showing.",
-  "settings.clockNote": "The island parks the clock in the tray drawer. Switching back puts the clock where it was.",
+  "settings.clockNote": "The island parks the clock in the tray drawer. Switching back, or removing the island, puts the clock where it was.",
   "settings.moveFailed": "Could not move the bar widgets.",
   "settings.layout": "Layout",
   "settings.grid": "Grid",

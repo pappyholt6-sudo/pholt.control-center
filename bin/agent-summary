@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Print cached agent limit windows as a short JSON list.
+
+Reads only Omarchy's local agent-usage cache. It does not refresh collectors
+and does not use the network. Anything that is not a limit percent is dropped.
+"""
+
+import json
+import os
+import re
+from pathlib import Path
+
+NAME = re.compile(r"^([a-z0-9_-]{1,24})-limits-[a-z0-9]+\.json$")
+MAX_FILES = 40
+MAX_BYTES = 65536
+
+
+def cache_dir() -> Path:
+    root = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
+    return Path(root) / "omarchy" / "agent-usage"
+
+
+def fullest(limits) -> dict | None:
+    best = None
+    if not isinstance(limits, list):
+        return None
+    for entry in limits:
+        if not isinstance(entry, dict):
+            continue
+        try:
+            percent = float(entry.get("percent"))
+        except (TypeError, ValueError):
+            continue
+        if percent < 0 or percent > 100:
+            continue
+        label = entry.get("label") or entry.get("title") or ""
+        if not isinstance(label, str):
+            label = ""
+        if best is None or percent > best["percent"]:
+            best = {"label": label[:80], "percent": percent}
+    return best
+
+
+def summarize(directory: Path) -> list:
+    if not directory.is_dir():
+        return []
+    rows = []
+    seen = 0
+    for path in sorted(directory.iterdir()):
+        if seen >= MAX_FILES:
+            break
+        if not path.is_file():
+            continue
+        match = NAME.match(path.name)
+        if not match:
+            continue
+        seen += 1
+        try:
+            if path.stat().st_size > MAX_BYTES:
+                continue
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError):
+            continue
+        if not isinstance(payload, dict):
+            continue
+        window = fullest(payload.get("limits"))
+        if window is None:
+            continue
+        rows.append({"id": match.group(1), "label": window["label"], "percent": window["percent"]})
+    return rows
+
+
+def main() -> None:
+    print(json.dumps(summarize(cache_dir()), separators=(",", ":")))
+
+
+if __name__ == "__main__":
+    main()

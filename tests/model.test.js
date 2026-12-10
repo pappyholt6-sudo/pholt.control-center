@@ -1,0 +1,374 @@
+const test = require("node:test")
+const assert = require("node:assert/strict")
+const Model = require("../Model.js")
+
+test("markup in dynamic text is escaped before a shared tooltip", () => {
+  const dirty = "<img src='https://example.invalid/tracker'> & \"quote\""
+  const safe = Model.escapeMarkup(dirty)
+  assert.equal(safe.includes("<"), false)
+  assert.equal(safe.includes(">"), false)
+  assert.match(safe, /&lt;img/)
+  assert.match(safe, /&amp;/)
+})
+
+test("hot corner stays off unless the setting explicitly enables it", () => {
+  assert.equal(Model.hotCornerOn(undefined), false)
+  assert.equal(Model.hotCornerOn(false), false)
+  assert.equal(Model.hotCornerOn("off"), false)
+  assert.equal(Model.hotCornerOn("on"), true)
+  assert.equal(Model.hotCornerOn(true), true)
+  assert.equal(Model.presentationMode(undefined), "corner")
+  assert.equal(Model.presentationMode("island"), "island")
+  assert.equal(Model.presentationMode("nope"), "corner")
+})
+
+test("brightness, memory, and load parsers reject junk and clamp", () => {
+  assert.equal(Model.parseBrightness("42\n"), 42)
+  assert.equal(Model.parseBrightness("nope\n150%"), 100)
+  assert.equal(Model.parseBrightness("<img>"), null)
+  const memory = Model.parseMeminfo("MemTotal:       8000000 kB\nMemAvailable:    2000000 kB\n")
+  assert.equal(memory.usedKb, 6000000)
+  assert.equal(memory.usedFraction, 0.75)
+  assert.equal(Model.parseMeminfo("MemTotal: 0 kB"), null)
+  assert.equal(Model.parseLoadavg("1.25 0.80 0.50 2/140 100"), 1.25)
+  assert.equal(Model.parseLoadavg("not a load"), null)
+})
+
+test("agent summary keeps percents and drops markup-shaped ids", () => {
+  const raw = JSON.stringify([
+    { id: "grok", label: "<img src=x>", percent: 0.49 },
+    { id: "codex", label: "720h window", percent: 41 },
+    { id: "<script>", label: "nope", percent: 0.2 },
+    { id: "grok", label: "again", percent: 0.9 },
+    { id: "odd", label: "over", percent: 140 }
+  ])
+  const rows = Model.parseAgentSummary(raw)
+  assert.deepEqual(rows.map((row) => row.id), ["grok", "codex"])
+  assert.equal(rows[0].percent, 0.49)
+  assert.equal(rows[1].percent, 0.41)
+  assert.equal(Model.escapeMarkup(rows[0].label).includes("<"), false)
+  assert.deepEqual(Model.parseAgentSummary("not json"), [])
+})
+
+test("cover art only accepts http and file urls", () => {
+  assert.equal(Model.safeArtUrl("https://example.test/cover.jpg"), "https://example.test/cover.jpg")
+  assert.equal(Model.safeArtUrl("file:///tmp/cover.jpg"), "file:///tmp/cover.jpg")
+  assert.equal(Model.safeArtUrl("javascript:alert(1)"), "")
+  assert.equal(Model.safeArtUrl("<img src=x>"), "")
+})
+
+test("keyboard movement stays on the grid", () => {
+  const home = Model.homeTargets(null, "grid")
+  assert.equal(Model.moveFocus(home, "wifi", 1, 0), "bluetooth")
+  assert.equal(Model.moveFocus(home, "bluetooth", 1, 0), "bluetooth")
+  assert.equal(Model.moveFocus(home, "wifi", 0, 1), "battery")
+  assert.equal(Model.moveFocus(home, "brightness", 0, 1), "volume")
+  assert.equal(Model.moveFocus(home, "play", 1, 0), "next")
+  assert.equal(Model.moveFocus(home, "play", -1, 0), "previous")
+  assert.equal(Model.moveFocus(home, "", 0, 1), "wifi")
+  assert.equal(Model.moveFocus(Model.homeTargets(null, "stack"), "wifi", 0, 1), "bluetooth")
+})
+
+test("modules can be hidden and reordered without inventing ids", () => {
+  assert.equal(Model.toggleModule(null, "bluetooth").includes("bluetooth"), false)
+  assert.equal(Model.toggleModule("", "wifi"), "wifi")
+  assert.equal(Model.moveModule("wifi,bluetooth,battery", "battery", -1), "wifi,battery,bluetooth")
+  assert.equal(Model.moveModule("wifi,bluetooth", "../etc", 1), "wifi,bluetooth")
+  assert.equal(Model.modulesValue("wifi,wifi,<img>,battery"), "wifi,battery")
+  const rows = Model.layoutRows("wifi,bluetooth,brightness", "grid")
+  assert.equal(rows[0].kind, "tiles")
+  assert.deepEqual(rows[0].ids, ["wifi", "bluetooth"])
+  assert.deepEqual(rows[1], { kind: "block", id: "brightness" })
+  assert.equal(Model.layoutRows("wifi,battery", "stack")[1].ids[0], "battery")
+})
+
+test("theme and wallpaper lists drop markup and paths outside the wallpaper folders", () => {
+  const themes = Model.parseThemeList(JSON.stringify([
+    { label: "Catppuccin Latte", current: true },
+    { label: "<img src=x>", current: false },
+    { label: "a/b", current: false }
+  ]))
+  assert.deepEqual(themes.map((row) => row.label), ["Catppuccin Latte"])
+  const papers = Model.parseWallpaperList(JSON.stringify([
+    { label: "Snow", path: "/home/pholt/.local/state/omarchy/current/theme/backgrounds/Snow.jpg" },
+    { label: "Nope", path: "/tmp/secret.png" },
+    { label: "Slip", path: "/home/pholt/.config/omarchy/backgrounds/../../etc/passwd.png" }
+  ]))
+  assert.equal(papers.length, 1)
+  assert.equal(papers[0].label, "Snow")
+})
+
+test("island parks a centered clock and corner puts it back", () => {
+  const config = {
+    bar: {
+      layout: {
+        center: [{ id: "omarchy.clock", format: "dddd h:mm AP" }],
+        right: [{ id: "pholt.control-center" }],
+        tray: []
+      }
+    }
+  }
+  const island = Model.islandPlan(config, "pholt.control-center")
+  assert.deepEqual(island.park, { section: "center", index: 0 })
+  assert.equal(island.moves[0].section, "center")
+  assert.equal(island.moves[1].id, "omarchy.clock")
+  assert.equal(island.moves[1].section, "tray")
+  const back = Model.cornerPlan("pholt.control-center", island.park)
+  assert.equal(back[0].id, "omarchy.clock")
+  assert.equal(back[0].section, "center")
+  assert.equal(back[1].section, "right")
+  assert.equal(Model.cornerPlan("pholt.control-center", { section: "../etc", index: 0 }).length, 1)
+})
+
+test("settings copy keeps unrelated widget keys and can clear the park", () => {
+  const next = Model.nextEntry(
+    { id: "pholt.control-center", presentation: "corner", powerbarInstance: "pw" },
+    "pholt.control-center",
+    { presentation: "island", clockPark: { section: "center", index: 0 } }
+  )
+  assert.equal(next.powerbarInstance, "pw")
+  assert.equal(next.presentation, "island")
+  const cleared = Model.nextEntry(next, "pholt.control-center", { presentation: "corner", clockPark: null })
+  assert.equal(Object.prototype.hasOwnProperty.call(cleared, "clockPark"), false)
+  assert.equal(cleared.presentation, "corner")
+})
+
+test("the corner treats the card and the path down from the corner as inside", () => {
+  const card = { x: 900, y: 40, width: 360, height: 500 }
+  assert.equal(Model.pointerOverCard(1000, 80, card, 1400, 8, 12), true)
+  assert.equal(Model.pointerOverCard(1390, 10, card, 1400, 8, 12), true)
+  assert.equal(Model.pointerOverCard(100, 100, card, 1400, 8, 12), false)
+  assert.equal(Model.pointerInCorner(1396, 2, 1400, 8), true)
+  assert.equal(Model.pointerInCorner(1380, 2, 1400, 8), false)
+  assert.equal(Model.pointerInCorner(1396, 20, 1400, 8), false)
+  assert.equal(Model.pointerHeld(101, 201, 100, 200, 4), true)
+  assert.equal(Model.pointerHeld(110, 200, 100, 200, 4), false)
+  assert.equal(Model.pointerHeld(100, 200, NaN, 200, 4), false)
+})
+
+test("pages pack by height and a drag lands on the chosen index", () => {
+  const rows = Model.layoutRows(null, "grid")
+  const pages = Model.packPages(rows, 560)
+  assert.ok(pages.length >= 2)
+  assert.equal(pages.flat().length, rows.length)
+  assert.deepEqual(Model.packPages([], 560), [[]])
+  const split = Model.packPages([
+    { kind: "tiles", ids: ["wifi"] },
+    { kind: "block", id: "calendar" }
+  ], 100)
+  assert.equal(split.length, 2)
+  assert.equal(split[1][0].id, "calendar")
+  const both = Model.packPages(Model.layoutRows("wifi,sound", "grid"), 560)
+  assert.equal(Model.pageIndexFor(both, "volume"), 0)
+  assert.equal(Model.pageIndexFor(both, "settings"), -1)
+  assert.equal(Model.firstTarget(both[0]), "wifi")
+  assert.equal(Model.placeModule("wifi,bluetooth,battery", "battery", 0), "battery,wifi,bluetooth")
+  assert.equal(Model.placeModule("wifi,bluetooth,battery", "wifi", 2), "bluetooth,battery,wifi")
+  assert.equal(Model.placeModule("wifi,bluetooth", "night", 1), "wifi,night,bluetooth")
+  assert.equal(Model.placeModule("wifi", "../etc", 0), "wifi")
+  assert.equal(Model.removeModule("wifi,bluetooth", "wifi"), "bluetooth")
+  assert.equal(Model.pageFromScrub(0, 100, 3, false), 0)
+  assert.equal(Model.pageFromScrub(50, 100, 3, false), 1)
+  assert.equal(Model.pageFromScrub(100, 100, 3, false), 2)
+  assert.equal(Model.pageFromScrub(0, 100, 3, true), 2)
+  assert.equal(Model.cellIndex(10, 10, 2, 40, 20, 6, 4, false), 0)
+  assert.equal(Model.cellIndex(50, 10, 2, 40, 20, 6, 4, false), 1)
+  assert.equal(Model.cellIndex(10, 30, 2, 40, 20, 6, 4, false), 2)
+  const keys = Model.settingsTargets("wifi", "grid").map((row) => row.id)
+  assert.equal(keys.includes("text:medium"), true)
+  assert.equal(keys.includes("glass"), true)
+  assert.equal(keys.includes("frost"), true)
+  assert.equal(keys.includes("glass:clear"), false)
+  assert.equal(keys.includes("up:wifi"), false)
+  assert.equal(keys.includes("down:wifi"), false)
+  assert.equal(keys.includes("hide:wifi"), false)
+  assert.equal(keys.includes("show:bluetooth"), false)
+  assert.equal(keys.includes("chip:wifi"), false)
+})
+
+test("a page keeps a drop even past the old budget, and an emptied page goes away", () => {
+  assert.equal(Model.modulesValue("wifi|bluetooth,<img>"), "wifi|bluetooth")
+  assert.equal(Model.modulesValue("wifi|"), "wifi|")
+  assert.equal(Model.modulesValue(""), "")
+  assert.equal(Model.modulesValue(null).includes("|"), false)
+  assert.deepEqual(Model.shownIds("wifi|bluetooth"), ["wifi", "bluetooth"])
+  const parked = Model.homePages("wifi,bluetooth|calendar", "grid", 100)
+  assert.equal(parked.length, 2)
+  assert.equal(parked[1][0].id, "calendar")
+  const piled = Model.moveToPage("wifi,bluetooth,calendar", "calendar", 0, 5, "grid", 100)
+  assert.equal(piled, "wifi,bluetooth,calendar|")
+  assert.equal(Model.homePages(piled, "grid", 100).length, 1)
+  assert.equal(Model.homePages("wifi,bluetooth,calendar", "grid", 100).length, 2)
+  assert.equal(Model.moveToPage("wifi,sound|calendar", "calendar", 0, 9, "grid", 100), "wifi,sound,calendar|")
+  assert.equal(Model.moveToPage("wifi,bluetooth|sound", "sound", 0, 0, "grid", 50), "sound,wifi,bluetooth|")
+  assert.equal(Model.moveToPage("wifi|sound|calendar", "sound", 2, 0, "grid", 100), "wifi|sound,calendar")
+  assert.equal(Model.moveToPage("wifi|calendar", "calendar", 0, 1, "grid", 560), "wifi,calendar|")
+  assert.equal(Model.moveToPage("wifi|bluetooth", "nope", 0, 0, "grid", 100), "wifi|bluetooth")
+  const slots = [
+    { id: "wifi", x: 0, y: 0, w: 100, h: 40 },
+    { id: "bluetooth", x: 108, y: 0, w: 100, h: 40 },
+    { id: "battery", x: 0, y: 48, w: 208, h: 40 }
+  ]
+  const ontoBluetooth = Model.dropTarget("wifi,bluetooth,battery", "wifi", slots, 150, 10)
+  assert.equal(Model.pageInsertAt(slots, "wifi", ontoBluetooth.slot, ontoBluetooth.tail), 1)
+  const below = Model.dropTarget("wifi,bluetooth,battery", "wifi", slots, 20, 100)
+  assert.equal(Model.pageInsertAt(slots, "wifi", below.slot, below.tail), 2)
+  assert.equal(Model.pageInsertAt(slots, "calendar", 0, false), 0)
+  assert.equal(Model.pageInsertAt(slots, "calendar", 0, true), 3)
+  assert.ok(Model.pageBudget(864, 1, 1) > 560)
+  assert.equal(Model.pageBudget(0, 0, 0), Model.pageBudget(864, 1, 1))
+  assert.equal(Model.pageBudget(400, 1, 3), 180)
+})
+
+test("dragging a home control lands on the widget under the pointer", () => {
+  const modules = "wifi,bluetooth,battery"
+  const slots = [
+    { id: "wifi", x: 0, y: 0, w: 100, h: 40 },
+    { id: "bluetooth", x: 108, y: 0, w: 100, h: 40 },
+    { id: "battery", x: 0, y: 48, w: 208, h: 40 }
+  ]
+  const ontoBluetooth = Model.dropTarget(modules, "wifi", slots, 150, 10)
+  assert.equal(ontoBluetooth.index, 1)
+  assert.equal(ontoBluetooth.tail, false)
+  assert.equal(Model.placeModule(modules, "wifi", ontoBluetooth.index), "bluetooth,wifi,battery")
+  const ontoWifi = Model.dropTarget(modules, "battery", slots, 20, 10)
+  assert.equal(ontoWifi.index, 0)
+  assert.equal(Model.placeModule(modules, "battery", ontoWifi.index), "battery,wifi,bluetooth")
+  const below = Model.dropTarget(modules, "wifi", slots, 20, 100)
+  assert.equal(below.tail, true)
+  assert.equal(below.index, 2)
+  assert.equal(Model.placeModule(modules, "wifi", below.index), "bluetooth,battery,wifi")
+  const stay = Model.dropTarget(modules, "battery", slots, 20, 100)
+  assert.equal(stay.index, 2)
+  assert.equal(Model.placeModule(modules, "battery", stay.index), modules)
+  assert.equal(Model.dropTarget(modules, "nope", slots, 0, 0).index, -1)
+  assert.equal(Model.dropTarget("wifi", "wifi", [], 0, 0).index, 0)
+})
+
+test("text and box settings fall back to the middle, and glass stays clear", () => {
+  assert.equal(Model.textSize("nope"), "medium")
+  assert.equal(Model.boxSize("large"), "large")
+  assert.equal(Model.transparency(undefined), 100)
+  assert.equal(Model.transparency("clear"), 100)
+  assert.equal(Model.transparency("regular"), 35)
+  assert.equal(Model.transparency("solid"), 0)
+  assert.equal(Model.transparency("150"), 100)
+  assert.equal(Model.transparency(-4), 0)
+  assert.equal(Model.blur(undefined), 0)
+  assert.equal(Model.blur("nope"), 0)
+  assert.equal(Model.blur(40.6), 41)
+  assert.equal(Model.levelFromFraction(1), 100)
+  assert.equal(Model.levelFromFraction(0), 0)
+  assert.equal(Model.textScale("large") > 1, true)
+  assert.equal(Model.boxScale("small") < 1, true)
+  assert.equal(Math.round(Model.washAlpha("clear") * 1000), 40)
+  assert.equal(Math.round(Model.washAlpha("regular") * 1000), 196)
+  assert.equal(Math.round(Model.washAlpha("solid") * 1000), 280)
+  assert.equal(Model.washAlpha("clear") < Model.washAlpha("regular"), true)
+  assert.equal(Model.washAlpha("solid") > Model.washAlpha("regular"), true)
+  const clear = Model.panelColor("clear", 0, 0, 0, 0)
+  assert.equal(clear.a, 0)
+  assert.equal(Model.panelColor("solid", 0, 0, 0, 0).a, 1)
+  assert.equal(Math.round(Model.panelColor("regular", 0.1, 0.2, 0.3, 0).a * 100), 65)
+  assert.equal(Model.panelColor("regular", 0.1, 0.2, 0.3, 0).r, 0.1)
+  assert.equal(Model.panelColor(50, 0, 0, 0, 0).a, 0.5)
+  assert.equal(Model.panelColor("clear", 0, 0, 0, 10).a, 0)
+  assert.equal(Model.panelColor("solid", 0, 0, 0, 80).a, 1)
+  const broken = Model.panelColor("nope", 2, -1, NaN, NaN)
+  assert.equal(broken.a, 0)
+  assert.equal(broken.r, 1)
+  assert.equal(broken.b, 0)
+  assert.equal(Model.blurGain(0), 0)
+  assert.equal(Model.blurGain(100), 1)
+  assert.ok(Model.blurGain(1) > 0.1)
+  assert.ok(Model.blurGain(1) < Model.blurGain(50))
+  assert.ok(Model.blurGain(50) < 0.6)
+  assert.equal(Model.frostOpacity(0), 0)
+  assert.ok(Model.frostOpacity(1) > 0.08)
+  assert.ok(Model.frostOpacity(1) < 0.2)
+  assert.ok(Model.frostOpacity(50) < Model.frostOpacity(100) * 0.6)
+  assert.ok(Model.frostOpacity(100) > Model.frostOpacity(10))
+  assert.equal(Model.frostBlurMax(0), 0)
+  assert.ok(Model.frostBlurMax(1) <= 6)
+  assert.ok(Model.frostBlurMax(100) > Model.frostBlurMax(50))
+  assert.ok(Model.frostBlurMax(100) > Model.frostBlurMax(10))
+  const home = "/home/pholt"
+  const picture = home + "/.config/omarchy/themes/cybertruck-snow/backgrounds/Cybertruck-Snow.jpg"
+  assert.equal(Model.safeFrostPath(picture, home), true)
+  assert.equal(Model.safeFrostPath("/etc/passwd", home), false)
+  assert.equal(Model.safeFrostPath(home + "/x.jpg/../../etc/passwd.jpg", home), false)
+  assert.equal(Model.safeFrostPath(home + "/pic.png\n.jpg", home), false)
+  assert.equal(Model.safeFrostPath(home + "/clip.mp4", home), false)
+  assert.equal(Model.fileUrl(home + "/My Wallpaper.jpg", home), "file:///home/pholt/My%20Wallpaper.jpg")
+  assert.equal(Model.fileUrl("/etc/passwd", home), "")
+  assert.equal(Model.backgroundLink("/home/pholt/.local/state"), "/home/pholt/.local/state/omarchy/current/background")
+  assert.equal(Model.backgroundLink("/tmp/../etc"), "")
+  const on = Model.blurRuleScript(true)
+  assert.equal(on.includes("set_enabled(true)"), true)
+  assert.equal(on.includes("^omarchy-keyboard-panel$"), true)
+  assert.equal(on.includes("omarchy-keyboard-panel-dismiss"), false)
+  const off = Model.blurRuleScript("true; os.execute('rm')")
+  assert.equal(off.includes("set_enabled(false)"), true)
+  assert.equal(off.includes("os.execute"), false)
+})
+
+test("the island holds the pointer from the clock across to the card", () => {
+  const island = { x: 700, y: 4, width: 140, height: 36 }
+  const card = { x: 580, y: 48, width: 372, height: 400 }
+  assert.equal(Model.pointerOverLink(760, 10, island, card, 8), true)
+  assert.equal(Model.pointerOverLink(760, 30, island, card, 8), true)
+  assert.equal(Model.pointerOverLink(700, 200, island, card, 8), true)
+  assert.equal(Model.pointerOverLink(100, 200, island, card, 8), false)
+  assert.equal(Model.pointerOverLink(760, 10, island, null, 8), true)
+  assert.deepEqual(Model.anchorRect("top", 700, 8, 120, 32, 1536, 864, 40), {
+    x: 700, y: 8, width: 120, height: 32
+  })
+  assert.equal(Model.anchorRect("bottom", 700, 8, 120, 32, 1536, 864, 40).y, 864 - 40 + 8)
+})
+
+test("power modes and device lists keep only safe rows", () => {
+  const profiles = Model.parsePowerProfiles("performance\t0\nbalanced\t1\nnope name\t0\npower-saver\t0\n")
+  assert.deepEqual(profiles.map((row) => row.id), ["performance", "balanced", "power-saver"])
+  assert.equal(profiles[1].active, true)
+  assert.equal(Model.parsePowerProfiles("Performance\t1").length, 0)
+  assert.equal(Model.safeProfileId("balanced"), "balanced")
+  assert.equal(Model.safeIface("wlp0s20f3"), "wlp0s20f3")
+  assert.equal(Model.safeIface("wlan0;rm"), "")
+  assert.equal(Model.safeSsid("My Network"), "My Network")
+  assert.equal(Model.safeSsid("bad\nssid"), "")
+  assert.equal(Model.fieldText("secret", 128), "secret")
+  assert.equal(Model.fieldText("a\nb", 128), "")
+
+  const wifi = Model.sortWifiRows([
+    { ssid: "Cafe", signal: 40, connected: false, known: false, secure: true, enterprise: false },
+    { ssid: "Home", signal: 10, connected: true, known: true, secure: true, enterprise: false },
+    { ssid: "bad\nssid", signal: 90, connected: false, known: false, secure: false, enterprise: false },
+    { ssid: "Home", signal: 99, connected: false, known: false, secure: false, enterprise: false }
+  ])
+  assert.equal(wifi.length, 2)
+  assert.equal(wifi[0].ssid, "Home")
+  assert.equal(wifi[0].connected, true)
+  assert.equal(wifi[0].signal, 10)
+
+  const devices = Model.sortBluetoothRows([
+    { address: "aa:bb:cc:dd:ee:ff", name: "soundcore", connected: false, saved: true },
+    { address: "11:22:33:44:55:66", name: "00000000-0000-0000-0000-000000000000", connected: false, saved: false },
+    { address: "not-a-mac", name: "Nope", connected: false, saved: false },
+    { address: "AA:BB:CC:DD:EE:01", name: "Mouse", connected: true, saved: true }
+  ])
+  assert.equal(devices.length, 2)
+  assert.equal(devices[0].name, "Mouse")
+  assert.equal(devices[0].connected, true)
+  assert.equal(devices[1].address, "aa:bb:cc:dd:ee:ff")
+  assert.deepEqual(Model.linkTargets(1).map((row) => row.id), ["back", "radio", "choice:0"])
+})
+
+test("a month grid starts on the locale's first day and pads to weeks", () => {
+  const grid = Model.monthGrid(2026, 11, 7)
+  assert.equal(grid.cells[0].inMonth, false)
+  assert.equal(grid.cells.filter((cell) => cell.inMonth).length, 31)
+  assert.equal(grid.cells.length % 7, 0)
+  assert.deepEqual(Model.shiftMonth(2026, 11, 1), { year: 2027, month: 0 })
+  assert.equal(Model.weekStartFromQt(7), 0)
+  assert.equal(Model.weekStartFromQt(1), 1)
+})

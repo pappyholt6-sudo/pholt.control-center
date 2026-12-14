@@ -173,8 +173,13 @@ test("a removed island puts the clock back, and a reload leaves it parked", () =
   const script = path.join(__dirname, "../bin/restore-clock")
   const clock = { id: "omarchy.clock", format: "dddd h:mm AP", formatAlt: "d MMMM 'W'ww yyyy" }
 
+  const env = { ...process.env, XDG_RUNTIME_DIR: dir, XDG_STATE_HOME: path.join(dir, "state"), HOME: dir }
   function run(attempts) {
-    return spawnSync("python3", [script, "center", "0", config, fake, String(attempts)], { encoding: "utf8" })
+    return spawnSync("python3", [script, "center", "0", config, fake, String(attempts)], {
+      encoding: "utf8",
+      env,
+      timeout: 8000
+    })
   }
 
   fs.writeFileSync(config, JSON.stringify({
@@ -193,8 +198,106 @@ test("a removed island puts the clock back, and a reload leaves it parked", () =
   assert.equal(fs.existsSync(log), false)
 
   fs.writeFileSync(config, JSON.stringify({ bar: { layout: { center: [], right: [] } } }))
-  assert.equal(spawnSync("python3", [script, "../etc", "0", config, fake, "1"], { encoding: "utf8" }).status, 0)
+  assert.equal(spawnSync("python3", [script, "../etc", "0", config, fake, "1"], { encoding: "utf8", env, timeout: 8000 }).status, 0)
   assert.equal(fs.existsSync(log), false)
+
+  const lockDir = path.join(dir, "pholt.control-center")
+  const lockFile = path.join(lockDir, "restore-clock.lock")
+  assert.equal(fs.statSync(lockDir).isDirectory(), true)
+  assert.equal(fs.statSync(lockDir).mode & 0o077, 0)
+  assert.equal(fs.statSync(lockFile).isFile(), true)
+  assert.equal(fs.statSync(lockFile).mode & 0o777, 0o600)
+})
+
+test("a planted lock cannot stall clock restoration", () => {
+  const fs = require("node:fs")
+  const os = require("node:os")
+  const path = require("node:path")
+  const { spawn, spawnSync } = require("node:child_process")
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cc-lock-"))
+  const config = path.join(dir, "shell.json")
+  const log = path.join(dir, "move.log")
+  const fake = path.join(dir, "omarchy")
+  const runtime = path.join(dir, "runtime")
+  const state = path.join(dir, "state")
+  fs.mkdirSync(runtime)
+  fs.mkdirSync(state)
+  fs.writeFileSync(fake, "#!/bin/sh\nprintf '%s\\n' \"$*\" >> " + JSON.stringify(log) + "\n")
+  fs.chmodSync(fake, 0o755)
+  const script = path.join(__dirname, "../bin/restore-clock")
+  const clock = { id: "omarchy.clock" }
+  const env = { ...process.env, XDG_RUNTIME_DIR: runtime, XDG_STATE_HOME: state, HOME: dir }
+  fs.writeFileSync(config, JSON.stringify({ bar: { layout: { center: [], tray: [clock] } } }))
+
+  function run() {
+    const started = Date.now()
+    const result = spawnSync("python3", [script, "center", "0", config, fake, "1"], {
+      encoding: "utf8",
+      env,
+      timeout: 8000
+    })
+    return { result, elapsed: Date.now() - started }
+  }
+
+  const planted = path.join(runtime, "pholt.control-center")
+  fs.symlinkSync("/tmp", planted)
+  let outcome = run()
+  assert.equal(outcome.result.status, 0)
+  assert.ok(outcome.elapsed < 4000, String(outcome.elapsed))
+  assert.equal(fs.readFileSync(log, "utf8").trim(), "bar move omarchy.clock --section center --index 0")
+  assert.equal(fs.existsSync("/tmp/restore-clock.lock"), false)
+  const stateLock = path.join(state, "pholt.control-center", "restore-clock.lock")
+  assert.equal(fs.statSync(stateLock).isFile(), true)
+  fs.rmSync(log)
+
+  fs.rmSync(planted)
+  fs.mkdirSync(planted, { mode: 0o700 })
+  const fifo = path.join(planted, "restore-clock.lock")
+  spawnSync("mkfifo", [fifo])
+  fs.writeFileSync(config, JSON.stringify({ bar: { layout: { center: [], tray: [clock] } } }))
+  outcome = run()
+  assert.equal(outcome.result.status, 0)
+  assert.ok(outcome.elapsed < 4000, String(outcome.elapsed))
+  assert.equal(fs.readFileSync(log, "utf8").trim(), "bar move omarchy.clock --section center --index 0")
+  assert.equal(fs.statSync(fifo).isFile(), true)
+  fs.rmSync(log)
+
+  fs.rmSync(fifo)
+  const outside = path.join(dir, "outside.fifo")
+  spawnSync("mkfifo", [outside])
+  fs.symlinkSync(outside, fifo)
+  fs.writeFileSync(config, JSON.stringify({ bar: { layout: { center: [], tray: [clock] } } }))
+  outcome = run()
+  assert.equal(outcome.result.status, 0)
+  assert.ok(outcome.elapsed < 4000, String(outcome.elapsed))
+  assert.equal(fs.readFileSync(log, "utf8").trim(), "bar move omarchy.clock --section center --index 0")
+  assert.equal(fs.lstatSync(fifo).isSymbolicLink(), false)
+  assert.equal(fs.statSync(fifo).isFile(), true)
+  fs.rmSync(log)
+
+  const ready = path.join(dir, "ready")
+  const holder = spawn("python3", ["-c", [
+    "import fcntl, os, sys, time",
+    "fd = os.open(sys.argv[1], os.O_CREAT | os.O_RDWR, 0o600)",
+    "fcntl.flock(fd, fcntl.LOCK_EX)",
+    "os.close(os.open(sys.argv[2], os.O_CREAT | os.O_WRONLY, 0o600))",
+    "time.sleep(30)"
+  ].join("\n"), fifo, ready], { stdio: "ignore" })
+  try {
+    const readyAt = Date.now()
+    while (!fs.existsSync(ready) && Date.now() - readyAt < 2000) {
+      spawnSync("sleep", ["0.02"])
+    }
+    assert.equal(fs.existsSync(ready), true)
+    fs.writeFileSync(config, JSON.stringify({ bar: { layout: { center: [], tray: [clock] } } }))
+    outcome = run()
+    assert.equal(outcome.result.status, 0)
+    assert.ok(outcome.elapsed < 6000, String(outcome.elapsed))
+    assert.ok(outcome.elapsed >= 1500, String(outcome.elapsed))
+    assert.equal(fs.existsSync(log), false)
+  } finally {
+    holder.kill("SIGKILL")
+  }
 })
 
 test("settings copy keeps unrelated widget keys and can clear the park", () => {

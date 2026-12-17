@@ -1847,27 +1847,27 @@ PanelKeyCatcher {
           radius: Style.space(8)
           color: Qt.rgba(center.ink.r, center.ink.g, center.ink.b, 0.08)
 
-          Item {
-            id: artSource
+          // Sample the picture itself. It used to sit in a hidden layer, and
+          // that layer kept the empty frame from when the panel opened, so
+          // cover art that finished loading while the panel was open stayed
+          // blank until the panel was closed and opened again.
+          Image {
+            id: artImage
             anchors.fill: parent
             visible: false
-            layer.enabled: true
-            layer.smooth: true
-
-            Image {
-              anchors.fill: parent
-              source: center.artUrl
-              visible: center.artUrl !== ""
-              fillMode: Image.PreserveAspectCrop
-              asynchronous: true
-              cache: false
-            }
+            source: center.artUrl
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            cache: false
+            smooth: true
           }
 
           Item {
             id: artMask
-            anchors.fill: artSource
+            anchors.fill: parent
             visible: false
+            // Left on. MultiEffect keeps the mask it first saw, so enabling
+            // this layer only after the picture arrives hides the art.
             layer.enabled: true
             layer.smooth: true
 
@@ -1879,8 +1879,9 @@ PanelKeyCatcher {
           }
 
           MultiEffect {
-            anchors.fill: artSource
-            source: artSource
+            anchors.fill: parent
+            visible: artImage.status === Image.Ready
+            source: artImage
             maskEnabled: true
             maskSource: artMask
             maskThresholdMin: 0.5
@@ -1888,7 +1889,7 @@ PanelKeyCatcher {
           }
           PlainText {
             anchors.centerIn: parent
-            visible: center.artUrl === ""
+            visible: artImage.status !== Image.Ready
             text: "\u{F02E9}"
             color: center.ink
             opacity: 0.7

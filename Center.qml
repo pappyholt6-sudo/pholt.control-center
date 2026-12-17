@@ -244,6 +244,9 @@ PanelKeyCatcher {
     return fallback
   }
   readonly property string artUrl: player && player.trackArtUrl ? Model.safeArtUrl(player.trackArtUrl) : ""
+  // Players publish the picture after the title, and some reuse one file path.
+  // uniqueId still moves on every track, including when the address does not.
+  readonly property int trackToken: player ? player.uniqueId : -1
   readonly property string trackTitle: player
     ? Model.clip(player.trackTitle || strings.t("media.unknown"), 80)
     : strings.t("media.empty")
@@ -1841,25 +1844,101 @@ PanelKeyCatcher {
         spacing: Style.space(10)
 
         Rectangle {
+          id: artTile
           Layout.preferredWidth: Style.space(64) * center.boxScale
           Layout.preferredHeight: Style.space(64) * center.boxScale
           Layout.alignment: Qt.AlignVCenter
           radius: Style.space(8)
           color: Qt.rgba(center.ink.r, center.ink.g, center.ink.b, 0.08)
 
-          // Sample the picture itself. It used to sit in a hidden layer, and
-          // that layer kept the empty frame from when the panel opened, so
-          // cover art that finished loading while the panel was open stayed
-          // blank until the panel was closed and opened again.
+          // The effect keeps the texture from the first time it was shown.
+          // Hiding it is not enough: the next track stays on that cover until
+          // the panel is closed. Build the effect again once the new picture
+          // has decoded. artSource is separate from the player URL so a track
+          // that rewrites the same file is decoded again.
+          property string artSource: ""
+          property string shownUrl: ""
+          property int seenToken: -2
+          property int artTries: 0
+          readonly property string artWant: center.trackToken + "\n" + center.artUrl
+          onArtWantChanged: applyArt()
+          Component.onCompleted: applyArt()
+
+          function applyArt() {
+            var url = center.artUrl
+            var token = center.trackToken
+            var tokenChanged = token !== seenToken
+            var urlChanged = url !== artSource
+            seenToken = token
+            if (!tokenChanged && !urlChanged) return
+            artTries = 0
+            artRetry.stop()
+            // Same address and a new track means the player rewrote the file.
+            // Clear on a later turn so Qt does not collapse the two assignments
+            // and keep the picture it already decoded.
+            if (!urlChanged && url !== "") {
+              shownUrl = ""
+              artSource = ""
+              Qt.callLater(function() {
+                if (center.artUrl === url) artTile.artSource = url
+              })
+              return
+            }
+            artSource = url
+          }
+
+          function reloadArt() {
+            var url = center.artUrl
+            shownUrl = ""
+            artSource = ""
+            Qt.callLater(function() {
+              if (center.artUrl === url) artTile.artSource = url
+            })
+          }
+
+          function paintArt() {
+            if (artSource === "") {
+              shownUrl = ""
+              artEffectLoader.active = false
+              return
+            }
+            if (artImage.status === Image.Error) {
+              if (artTries < 8) {
+                artRetry.restart()
+                return
+              }
+              shownUrl = ""
+              artEffectLoader.active = false
+              return
+            }
+            if (artImage.status !== Image.Ready) return
+            artTries = 0
+            if (shownUrl === artSource && artEffectLoader.active) return
+            shownUrl = artSource
+            artEffectLoader.active = false
+            artEffectLoader.active = true
+          }
+
+          Timer {
+            id: artRetry
+            interval: 200
+            onTriggered: {
+              if (artImage.status !== Image.Error || artTile.artSource === "") return
+              artTile.artTries += 1
+              artTile.reloadArt()
+            }
+          }
+
           Image {
             id: artImage
             anchors.fill: parent
             visible: false
-            source: center.artUrl
+            source: artTile.artSource
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: false
             smooth: true
+            onStatusChanged: artTile.paintArt()
           }
 
           Item {
@@ -1878,18 +1957,24 @@ PanelKeyCatcher {
             }
           }
 
-          MultiEffect {
+          Loader {
+            id: artEffectLoader
             anchors.fill: parent
-            visible: artImage.status === Image.Ready
-            source: artImage
-            maskEnabled: true
-            maskSource: artMask
-            maskThresholdMin: 0.5
-            maskSpreadAtMin: 1.0
+            active: false
+            sourceComponent: Component {
+              MultiEffect {
+                anchors.fill: parent
+                source: artImage
+                maskEnabled: true
+                maskSource: artMask
+                maskThresholdMin: 0.5
+                maskSpreadAtMin: 1.0
+              }
+            }
           }
           PlainText {
             anchors.centerIn: parent
-            visible: artImage.status !== Image.Ready
+            visible: !artEffectLoader.active
             text: "\u{F02E9}"
             color: center.ink
             opacity: 0.7

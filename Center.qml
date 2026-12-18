@@ -1850,9 +1850,20 @@ PanelKeyCatcher {
           Layout.alignment: Qt.AlignVCenter
           radius: Style.space(8)
           color: Qt.rgba(center.ink.r, center.ink.g, center.ink.b, 0.08)
+          // Round whatever this tile has drawn. The picture stays a normal child,
+          // so a later track still replaces it. A mask kept the first cover until
+          // the panel was built again. Left on from the start: enabling the layer
+          // only after the picture arrives hides the art.
+          layer.enabled: true
+          layer.live: true
+          layer.smooth: true
+          layer.effect: ShaderEffect {
+            property real cornerRadius: artTile.radius
+            property real tileWidth: Math.max(1, artTile.width)
+            property real tileHeight: Math.max(1, artTile.height)
+            fragmentShader: Qt.resolvedUrl("shaders/rounded-clip.frag.qsb")
+          }
 
-          // Drawn on its own. A mask layer keeps the cover from when the panel
-          // opened, so the next track stays blank until the panel is built again.
           // artHold re-reads a file a player rewrote without changing its address.
           property int artTries: 0
           property bool artHold: false
